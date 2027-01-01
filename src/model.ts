@@ -1,5 +1,7 @@
-export type Stats = {str:number;dex:number;int:number;luk:number;all:number;allPct:number;attack:number;attackPct:number;damagePct:number;bossPct:number;ied:number};
-export const blankMonster:Stats={str:0,dex:0,int:0,luk:0,all:0,allPct:0,attack:0,attackPct:0,damagePct:0,bossPct:0,ied:0};
+export type BonusGroup={all:number;attack:number;damagePct:number;bossPct:number};
+export type Stats = {str:number;dex:number;int:number;luk:number;all:number;allPct:number;attack:number;attackPct:number;damagePct:number;bossPct:number;ied:number;storyBook:BonusGroup;guildVillage:BonusGroup};
+const blankBonusGroup=():BonusGroup=>({all:0,attack:0,damagePct:0,bossPct:0});
+export const blankMonster:Stats={str:0,dex:0,int:0,luk:0,all:0,allPct:0,attack:0,attackPct:0,damagePct:0,bossPct:0,ied:0,storyBook:blankBonusGroup(),guildVillage:blankBonusGroup()};
 export const monsterFields:[keyof Stats,string][]=[['str','力量'],['dex','敏捷'],['int','智力'],['luk','幸運'],['all','全屬性'],['allPct','全屬性(%)'],['attack','攻擊'],['attackPct','攻擊(%)'],['damagePct','總傷害(%)'],['bossPct','BOSS傷害(%)'],['ied','無視防禦(%)']];
 export type SetId='none'|'von'|'empress'|'sengoku';
 export type Gear={id:string;name:string;group:string;setId?:SetId;simulationEnabled?:boolean;attack:number;main:number;sub:number;potentialAttack:number;potentialMain:number;potentialSub:number;potentialAttackPct:number;potentialMainPct:number;potentialSubPct:number};
@@ -44,15 +46,19 @@ export function calculate(c:Character,monster:Stats){
  const potAtkPct=sumGear('potentialAttackPct',x=>x.name==='武器'||x.name==='副武／標誌');
  const potMainPct=sumGear('potentialMainPct');const potSubPct=sumGear('potentialSubPct');
  const auto=activeSetBonuses(g);const autoAttack=sum(auto.map(x=>x.attack)),autoAll=sum(auto.map(x=>x.all));
- const monsterMain=monster[c.mainStat]+monster.all,monsterSub=monster[c.subStat]+monster.all;
+ const monsterMain=monster[c.mainStat]+monster.all+monster.storyBook.all,monsterSub=monster[c.subStat]+monster.all+monster.storyBook.all;
+ const accountAttack=monster.attack+monster.storyBook.attack+monster.guildVillage.attack;
+ const accountAttackPct=monster.attackPct;
+ const accountDamagePct=monster.damagePct+monster.storyBook.damagePct+monster.guildVillage.damagePct;
+ const accountBossPct=monster.bossPct+monster.storyBook.bossPct+monster.guildVillage.bossPct;
  const blessing=Math.floor((c.mapleBlessing+1)/2)/100;
- const fixedAttack=c.consumables.attack+c.consumables.attack2+monster.attack+sum(c.skills.map(s=>s.attack))+sum(c.sets.slice(0,3).map(s=>s.attack))+autoAttack+basicAtk+potAtk;
+ const fixedAttack=c.consumables.attack+c.consumables.attack2+accountAttack+sum(c.skills.map(s=>s.attack))+sum(c.sets.slice(0,3).map(s=>s.attack))+autoAttack+basicAtk+potAtk;
  const fixedMain=Math.floor(c.baseMain*(1+blessing)+0.1)+c.consumables.main+monsterMain+sum(c.skills.map(s=>s.main))+sum(c.sets.slice(0,3).map(s=>s.main))+autoAll+basicMain+potMain;
  const fixedSub=Math.floor(c.baseSub*(1+blessing)+0.1)+c.consumables.sub+monsterSub+sum(c.skills.map(s=>s.sub))+sum(c.sets.slice(0,3).map(s=>s.sub))+autoAll+basicSub+potSub;
- const attackPct=monster.attackPct+sum(c.skills.map(s=>s.attackPct))+potAtkPct;
+ const attackPct=accountAttackPct+sum(c.skills.map(s=>s.attackPct))+potAtkPct;
  const mainPct=monster.allPct+potMainPct,subPct=monster.allPct+potSubPct;
  const range=(a:number,m:number,s:number,ap:number,mp:number,sp:number)=>Math.floor(a*(1+ap/100)*(m*(1+mp/100)*4+s*(1+sp/100))*c.weaponCoefficient*.01);
- return {blessing:blessing*100,fixedAttack,fixedMain,fixedSub,attackPct,mainPct,subPct,finalAttack:Math.floor(fixedAttack*(1+attackPct/100)),finalMain:Math.floor(fixedMain*(1+mainPct/100)),finalSub:Math.floor(fixedSub*(1+subPct/100)),range:range(fixedAttack,fixedMain,fixedSub,attackPct,mainPct,subPct),afterRange:range(fixedAttack+c.extra.attack,fixedMain+c.extra.main,fixedSub+c.extra.sub,attackPct+c.extra.attackPct,mainPct+c.extra.mainPct,subPct+c.extra.subPct),afterAttack:Math.floor((fixedAttack+c.extra.attack)*(1+(attackPct+c.extra.attackPct)/100)),afterMain:Math.floor((fixedMain+c.extra.main)*(1+(mainPct+c.extra.mainPct)/100)),afterSub:Math.floor((fixedSub+c.extra.sub)*(1+(subPct+c.extra.subPct)/100))};
+ return {blessing:blessing*100,fixedAttack,fixedMain,fixedSub,attackPct,mainPct,subPct,damagePct:accountDamagePct,bossPct:accountBossPct,finalAttack:Math.floor(fixedAttack*(1+attackPct/100)),finalMain:Math.floor(fixedMain*(1+mainPct/100)),finalSub:Math.floor(fixedSub*(1+subPct/100)),range:range(fixedAttack,fixedMain,fixedSub,attackPct,mainPct,subPct),afterRange:range(fixedAttack+c.extra.attack,fixedMain+c.extra.main,fixedSub+c.extra.sub,attackPct+c.extra.attackPct,mainPct+c.extra.mainPct,subPct+c.extra.subPct),afterAttack:Math.floor((fixedAttack+c.extra.attack)*(1+(attackPct+c.extra.attackPct)/100)),afterMain:Math.floor((fixedMain+c.extra.main)*(1+(mainPct+c.extra.mainPct)/100)),afterSub:Math.floor((fixedSub+c.extra.sub)*(1+(subPct+c.extra.subPct)/100))};
 }
 
 

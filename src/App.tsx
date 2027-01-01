@@ -7,7 +7,7 @@ import {type TaskState,cleanTaskState,taskDefaults,addTaskColumn} from './tasks'
 const storage='maplestar-calculator-v1';
 const num=(v:string)=>v===''?0:Number(v);
 const fmt=(n:number,d=0)=>n.toLocaleString('zh-TW',{minimumFractionDigits:d,maximumFractionDigits:d});
-function load():Data{try{const v=JSON.parse(localStorage.getItem(storage)||'null');if(v?.version===1&&Array.isArray(v.characters))return {...v,characters:v.characters.map((c:Character)=>({...c,skills:Array.isArray(c.skills)?c.skills.map(s=>s.name==='女神的祝福'?{...s,name:'女皇的祝福'}:s):[]}))}}catch{}return newData()}
+function load():Data{try{const v=JSON.parse(localStorage.getItem(storage)||'null');if(v?.version===1&&Array.isArray(v.characters))return {...v,monster:{...blankMonster,...v.monster,storyBook:{...blankMonster.storyBook,...v.monster?.storyBook},guildVillage:{...blankMonster.guildVillage,...v.monster?.guildVillage}},characters:v.characters.map((c:Character)=>({...c,skills:Array.isArray(c.skills)?c.skills.map(s=>s.name==='女神的祝福'?{...s,name:'女皇的祝福'}:s):[]}))}}catch{}return newData()}
 function NumberInput({value,onChange,placeholder='0',percent=false}:{value:number;onChange:(v:number)=>void;placeholder?:string;percent?:boolean}){
  const input=<input type="number" inputMode="decimal" value={value===0?'':value} placeholder={placeholder} onChange={e=>onChange(num(e.target.value))} onKeyDown={e=>{if(e.key==='ArrowUp'||e.key==='ArrowDown')e.preventDefault()}} onWheel={e=>e.currentTarget.blur()}/>;
  return percent?<span className="numeric-percent">{input}<span className="percent-mark">%</span></span>:input;
@@ -30,8 +30,13 @@ const weaponGroups:[string,[string,number][]][]=[
 
 function MonsterPage({data,set}:{data:Data;set:(d:Data)=>void}){
  const update=(k:keyof typeof blankMonster,v:number)=>set({...data,monster:{...data.monster,[k]:v}});
- const fields=(start:number,end:number)=>(monsterFields.slice(start,end).map(([k,label])=><Field key={k} label={label} value={data.monster[k]} unit={k.endsWith('Pct')||k==='ied'||k==='bossPct'||k==='damagePct'?'%':undefined} onChange={v=>update(k,v)}/>));
- return <><p className="intro">統計帳號共用的額外加成，例如: 怪物圖鑑、冒險故事書。</p><Section title="屬性加成"><div className="fields-grid four">{fields(0,4)}</div><div className="fields-grid two spaced">{fields(4,6)}</div></Section><Section title="攻擊與傷害加成"><div className="fields-grid two">{fields(6,8)}</div><div className="fields-grid three spaced">{fields(8,11)}</div></Section></>
+ const updateBook=(group:'storyBook'|'guildVillage',k:keyof Data['monster']['storyBook'],v:number)=>set({...data,monster:{...data.monster,[group]:{...data.monster[group],[k]:v}}});
+ const field=(k:keyof typeof blankMonster)=>{const label=monsterFields.find(([key])=>key===k)?.[1]??'';return <Field key={k} label={label} value={data.monster[k]} unit={k.endsWith('Pct')||k==='ied'?'%':undefined} onChange={v=>update(k,v)}/>};
+ const bookField=(group:'storyBook'|'guildVillage',k:keyof Data['monster']['storyBook'],label:string)=><Field key={k} label={label} value={data.monster[group][k]} unit={k==='all'?'':undefined} onChange={v=>updateBook(group,k,v)}/>;
+ return <><p className="intro">統計帳號共用的額外加成，所有欄位皆會納入角色傷害計算。</p>
+ <Section title="怪物圖鑑"><div className="fields-grid four">{(['str','dex','int','luk'] as const).map(field)}</div><div className="fields-grid two spaced">{(['all','allPct'] as const).map(field)}</div><div className="fields-grid two spaced">{(['attack','attackPct'] as const).map(field)}</div><div className="fields-grid three spaced">{(['damagePct','bossPct','ied'] as const).map(field)}</div></Section>
+ <Section title="冒險故事書"><div className="fields-grid four"><Field label="全屬性" value={data.monster.storyBook.all} onChange={v=>updateBook('storyBook','all',v)}/><Field label="攻擊" value={data.monster.storyBook.attack} onChange={v=>updateBook('storyBook','attack',v)}/><Field label="總傷害(%)" value={data.monster.storyBook.damagePct} unit="%" onChange={v=>updateBook('storyBook','damagePct',v)}/><Field label="BOSS傷害(%)" value={data.monster.storyBook.bossPct} unit="%" onChange={v=>updateBook('storyBook','bossPct',v)}/></div></Section>
+ <Section title="公會村莊"><div className="fields-grid three"><Field label="攻擊" value={data.monster.guildVillage.attack} onChange={v=>updateBook('guildVillage','attack',v)}/><Field label="總傷害(%)" value={data.monster.guildVillage.damagePct} unit="%" onChange={v=>updateBook('guildVillage','damagePct',v)}/><Field label="BOSS傷害(%)" value={data.monster.guildVillage.bossPct} unit="%" onChange={v=>updateBook('guildVillage','bossPct',v)}/></div></Section></>
 }
 function IedPage({data,set}:{data:Data;set:(d:Data)=>void}){
  const total=combinedIed(data.ied);
