@@ -29,10 +29,10 @@ const weaponGroups:[string,[string,number][]][]=[
 ];
 
 function MonsterPage({data,set}:{data:Data;set:(d:Data)=>void}){
- const update=(k:keyof typeof blankMonster,v:number)=>set({...data,monster:{...data.monster,[k]:v}});
+ type MonsterFieldKey=Exclude<keyof typeof blankMonster,'storyBook'|'guildVillage'>;
+ const update=(k:MonsterFieldKey,v:number)=>set({...data,monster:{...data.monster,[k]:v}});
  const updateBook=(group:'storyBook'|'guildVillage',k:keyof Data['monster']['storyBook'],v:number)=>set({...data,monster:{...data.monster,[group]:{...data.monster[group],[k]:v}}});
- const field=(k:keyof typeof blankMonster)=>{const label=monsterFields.find(([key])=>key===k)?.[1]??'';return <Field key={k} label={label} value={data.monster[k]} unit={k.endsWith('Pct')||k==='ied'?'%':undefined} onChange={v=>update(k,v)}/>};
- const bookField=(group:'storyBook'|'guildVillage',k:keyof Data['monster']['storyBook'],label:string)=><Field key={k} label={label} value={data.monster[group][k]} unit={k==='all'?'':undefined} onChange={v=>updateBook(group,k,v)}/>;
+ const field=(k:MonsterFieldKey)=>{const label=monsterFields.find(([key])=>key===k)?.[1]??'';return <Field key={k} label={label} value={data.monster[k]} unit={k.endsWith('Pct')||k==='ied'?'%':undefined} onChange={v=>update(k,v)}/>};
  return <><p className="intro">統計帳號共用的額外加成，所有欄位皆會納入角色傷害計算。</p>
  <Section title="怪物圖鑑"><div className="fields-grid four">{(['str','dex','int','luk'] as const).map(field)}</div><div className="fields-grid two spaced">{(['all','allPct'] as const).map(field)}</div><div className="fields-grid two spaced">{(['attack','attackPct'] as const).map(field)}</div><div className="fields-grid three spaced">{(['damagePct','bossPct','ied'] as const).map(field)}</div></Section>
  <Section title="冒險故事書"><div className="fields-grid four"><Field label="全屬性" value={data.monster.storyBook.all} onChange={v=>updateBook('storyBook','all',v)}/><Field label="攻擊" value={data.monster.storyBook.attack} onChange={v=>updateBook('storyBook','attack',v)}/><Field label="總傷害(%)" value={data.monster.storyBook.damagePct} unit="%" onChange={v=>updateBook('storyBook','damagePct',v)}/><Field label="BOSS傷害(%)" value={data.monster.storyBook.bossPct} unit="%" onChange={v=>updateBook('storyBook','bossPct',v)}/></div></Section>
